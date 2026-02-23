@@ -155,6 +155,7 @@ void HAL_SAI_MspInit(SAI_HandleTypeDef* hsai)
       dmaNodeConfig.Init.Priority                       = DMA_HIGH_PRIORITY;
       dmaNodeConfig.Init.TransferEventMode              = DMA_TCEM_BLOCK_TRANSFER;
       dmaNodeConfig.Init.TransferAllocatedPort          = DMA_SRC_ALLOCATED_PORT0 | DMA_DEST_ALLOCATED_PORT1;
+      dmaNodeConfig.Init.Mode = DMA_NORMAL;
       /* Set node data handling parameters */
       dmaNodeConfig.DataHandlingConfig.DataExchange     = DMA_EXCHANGE_NONE;
       dmaNodeConfig.DataHandlingConfig.DataAlignment    = DMA_DATA_RIGHTALIGN_ZEROPADDED;
@@ -179,12 +180,12 @@ void HAL_SAI_MspInit(SAI_HandleTypeDef* hsai)
         Error_Handler();
       }
 
-      hDmaSaiTx.Instance                         = GPDMA1_Channel2;
+      hDmaSaiTx.Instance                         = GPDMA1_Channel4;
 
       hDmaSaiTx.InitLinkedList.Priority          = DMA_HIGH_PRIORITY;
       hDmaSaiTx.InitLinkedList.LinkStepMode      = DMA_LSM_FULL_EXECUTION;
       hDmaSaiTx.InitLinkedList.LinkAllocatedPort = DMA_LINK_ALLOCATED_PORT1;
-      hDmaSaiTx.InitLinkedList.TransferEventMode = DMA_TCEM_LAST_LL_ITEM_TRANSFER;
+      hDmaSaiTx.InitLinkedList.TransferEventMode = DMA_TCEM_BLOCK_TRANSFER;
       hDmaSaiTx.InitLinkedList.LinkedListMode    = DMA_LINKEDLIST_CIRCULAR;
 
       /* DMA linked list init */
@@ -202,9 +203,14 @@ void HAL_SAI_MspInit(SAI_HandleTypeDef* hsai)
       /* Associate the DMA handle */
       __HAL_LINKDMA(hsai, hdmatx, hDmaSaiTx);
 
+      if (HAL_DMA_ConfigChannelAttributes(&hDmaSaiTx, DMA_CHANNEL_NPRIV) != HAL_OK)
+      {
+        Error_Handler();
+      }
+
       /* I2S DMA IRQ Channel configuration */
-      HAL_NVIC_SetPriority(GPDMA1_Channel2_IRQn, BSP_AUDIO_OUT_IT_PRIORITY, 0);
-      HAL_NVIC_EnableIRQ(GPDMA1_Channel2_IRQn);
+      HAL_NVIC_SetPriority(GPDMA1_Channel4_IRQn, 0, 0);
+      HAL_NVIC_EnableIRQ(GPDMA1_Channel4_IRQn);
     }
   }
 }

@@ -201,7 +201,7 @@ void SysTick_Handler(void)
 /* USER CODE BEGIN 1 */
 extern SAI_HandleTypeDef hsai_BlockA1;
 
-void GPDMA1_Channel2_IRQHandler(void) {
+void GPDMA1_Channel4_IRQHandler(void) {
   HAL_DMA_IRQHandler(hsai_BlockA1.hdmatx);  
 }
 
