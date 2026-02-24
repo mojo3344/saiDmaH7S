@@ -42,18 +42,27 @@
 /* Private variables ---------------------------------------------------------*/
 
 SAI_HandleTypeDef hsai_BlockA1;
+DMA_NodeTypeDef Node_GPDMA1_Channel4 __attribute__((section("noncacheable_buffer")));
+DMA_QListTypeDef List_GPDMA1_Channel4;
+DMA_HandleTypeDef handle_GPDMA1_Channel4;
 
 /* USER CODE BEGIN PV */
 
-#define AudioOutDmaBuf_NUM_SAMPLES 8192
-ALIGN_32BYTES(uint16_t AudioOutDmaBuf[AudioOutDmaBuf_NUM_SAMPLES]);
+//#define AudioOutDmaBuf_NUM_SAMPLES 8192
+#define AudioOutDmaBuf_NUM_SAMPLES 512
+ALIGN_32BYTES(uint32_t AudioOutDmaBuf[AudioOutDmaBuf_NUM_SAMPLES]);
+
+//uint32_t SaiSpdiftxBuffer[384U] __attribute__((section("noncacheable_buffer")));
 
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
 static void MX_GPIO_Init(void);
+static void MX_GPDMA1_Init(void);
 static void MX_SAI1_Init(void);
 /* USER CODE BEGIN PFP */
+
+
 
 /* USER CODE END PFP */
 
@@ -99,8 +108,13 @@ int main(void)
 
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
+  MX_GPDMA1_Init();
   MX_SAI1_Init();
   /* USER CODE BEGIN 2 */
+
+  /* I2S DMA IRQ Channel configuration */
+  HAL_NVIC_SetPriority(GPDMA1_Channel4_IRQn, 0, 0);
+  HAL_NVIC_EnableIRQ(GPDMA1_Channel4_IRQn);
 
   // sai and dma start
   __HAL_SAI_ENABLE(&hsai_BlockA1);
@@ -120,6 +134,34 @@ int main(void)
     /* USER CODE BEGIN 3 */
   }
   /* USER CODE END 3 */
+}
+
+/**
+  * @brief GPDMA1 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_GPDMA1_Init(void)
+{
+
+  /* USER CODE BEGIN GPDMA1_Init 0 */
+
+  /* USER CODE END GPDMA1_Init 0 */
+
+  /* Peripheral clock enable */
+  __HAL_RCC_GPDMA1_CLK_ENABLE();
+
+  /* GPDMA1 interrupt Init */
+    HAL_NVIC_SetPriority(GPDMA1_Channel4_IRQn, 0, 0);
+    HAL_NVIC_EnableIRQ(GPDMA1_Channel4_IRQn);
+
+  /* USER CODE BEGIN GPDMA1_Init 1 */
+
+  /* USER CODE END GPDMA1_Init 1 */
+  /* USER CODE BEGIN GPDMA1_Init 2 */
+
+  /* USER CODE END GPDMA1_Init 2 */
+
 }
 
 /**
@@ -148,7 +190,7 @@ static void MX_SAI1_Init(void)
   hsai_BlockA1.Init.MonoStereoMode = SAI_STEREOMODE;
   hsai_BlockA1.Init.CompandingMode = SAI_NOCOMPANDING;
   hsai_BlockA1.Init.TriState = SAI_OUTPUT_NOTRELEASED;
-  if (HAL_SAI_InitProtocol(&hsai_BlockA1, SAI_I2S_STANDARD, SAI_PROTOCOL_DATASIZE_16BIT, 2) != HAL_OK)
+  if (HAL_SAI_InitProtocol(&hsai_BlockA1, SAI_I2S_STANDARD, SAI_PROTOCOL_DATASIZE_32BIT, 2) != HAL_OK)
   {
     Error_Handler();
   }

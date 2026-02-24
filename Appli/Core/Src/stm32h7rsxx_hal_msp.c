@@ -74,21 +74,19 @@ void HAL_MspInit(void)
   /* USER CODE END MspInit 1 */
 }
 
+extern DMA_NodeTypeDef Node_GPDMA1_Channel4;
+
+extern DMA_QListTypeDef List_GPDMA1_Channel4;
+
+extern DMA_HandleTypeDef handle_GPDMA1_Channel4;
+
 static uint32_t SAI1_client =0;
-
-static DMA_QListTypeDef I2sTxQueue = {0};
-static DMA_NodeTypeDef     TxNode = {0};
-//static DMA_NodeTypeDef     RxNode = {0};
-static DMA_NodeConfTypeDef dmaNodeConfig = {0};
-static DMA_HandleTypeDef hDmaSaiTx; //, hDmaI2sRx;
-
-#define BSP_AUDIO_OUT_IT_PRIORITY           14U
-
 
 void HAL_SAI_MspInit(SAI_HandleTypeDef* hsai)
 {
 
   GPIO_InitTypeDef GPIO_InitStruct;
+  DMA_NodeConfTypeDef NodeConfig;
   RCC_PeriphCLKInitTypeDef PeriphClkInit = {0};
 /* SAI1 */
     if(hsai->Instance==SAI1_Block_A)
@@ -129,90 +127,63 @@ void HAL_SAI_MspInit(SAI_HandleTypeDef* hsai)
     GPIO_InitStruct.Alternate = GPIO_AF6_SAI1;
     HAL_GPIO_Init(GPIOD, &GPIO_InitStruct);
 
-    // DMA setup
-    if (I2sTxQueue.Head == NULL)
+      /* Peripheral DMA init*/
+
+    NodeConfig.NodeType = DMA_GPDMA_LINEAR_NODE;
+    NodeConfig.Init.Request = GPDMA1_REQUEST_SAI1_A;
+    NodeConfig.Init.BlkHWRequest = DMA_BREQ_SINGLE_BURST;
+    NodeConfig.Init.Direction = DMA_PERIPH_TO_MEMORY;
+    NodeConfig.Init.SrcInc = DMA_SINC_INCREMENTED;
+    NodeConfig.Init.DestInc = DMA_DINC_FIXED;
+    NodeConfig.Init.SrcDataWidth = DMA_SRC_DATAWIDTH_WORD;
+    NodeConfig.Init.DestDataWidth = DMA_DEST_DATAWIDTH_WORD;
+    NodeConfig.Init.SrcBurstLength = 1;
+    NodeConfig.Init.DestBurstLength = 1;
+    NodeConfig.Init.TransferAllocatedPort = DMA_SRC_ALLOCATED_PORT0|DMA_DEST_ALLOCATED_PORT0;
+    NodeConfig.Init.TransferEventMode = DMA_TCEM_BLOCK_TRANSFER;
+    NodeConfig.Init.Mode = DMA_NORMAL;
+    NodeConfig.TriggerConfig.TriggerPolarity = DMA_TRIG_POLARITY_MASKED;
+    NodeConfig.DataHandlingConfig.DataExchange = DMA_EXCHANGE_NONE;
+    NodeConfig.DataHandlingConfig.DataAlignment = DMA_DATA_RIGHTALIGN_ZEROPADDED;
+    if (HAL_DMAEx_List_BuildNode(&NodeConfig, &Node_GPDMA1_Channel4) != HAL_OK)
     {
-      __HAL_RCC_GPDMA1_CLK_ENABLE();
-
-      /* Set node type */
-      dmaNodeConfig.NodeType                            = DMA_GPDMA_LINEAR_NODE;
-      /* Set common node parameters */
-      dmaNodeConfig.Init.Request                        = GPDMA1_REQUEST_SAI1_A;
-      dmaNodeConfig.Init.BlkHWRequest                   = DMA_BREQ_SINGLE_BURST;
-      dmaNodeConfig.Init.Direction                      = DMA_MEMORY_TO_PERIPH;
-      dmaNodeConfig.Init.SrcInc                         = DMA_SINC_INCREMENTED;
-      dmaNodeConfig.Init.DestInc                        = DMA_DINC_FIXED;
-      // 16 bit
-      //  dmaNodeConfig.Init.SrcDataWidth                 = DMA_SRC_DATAWIDTH_HALFWORD;
-      //  dmaNodeConfig.Init.DestDataWidth                = DMA_DEST_DATAWIDTH_HALFWORD;
-
-      // 24 bit / 32 bit
-        dmaNodeConfig.Init.SrcDataWidth                 = DMA_SRC_DATAWIDTH_WORD;
-        dmaNodeConfig.Init.DestDataWidth                = DMA_DEST_DATAWIDTH_WORD;
-      
-      dmaNodeConfig.Init.SrcBurstLength                 = 1;
-      dmaNodeConfig.Init.DestBurstLength                = 1;
-      dmaNodeConfig.Init.Priority                       = DMA_HIGH_PRIORITY;
-      dmaNodeConfig.Init.TransferEventMode              = DMA_TCEM_BLOCK_TRANSFER;
-      dmaNodeConfig.Init.TransferAllocatedPort          = DMA_SRC_ALLOCATED_PORT0 | DMA_DEST_ALLOCATED_PORT1;
-      dmaNodeConfig.Init.Mode = DMA_NORMAL;
-      /* Set node data handling parameters */
-      dmaNodeConfig.DataHandlingConfig.DataExchange     = DMA_EXCHANGE_NONE;
-      dmaNodeConfig.DataHandlingConfig.DataAlignment    = DMA_DATA_RIGHTALIGN_ZEROPADDED;
-      /* Set node trigger parameters */
-      dmaNodeConfig.TriggerConfig.TriggerPolarity       = DMA_TRIG_POLARITY_MASKED;
-
-      /* Build NodeTx */
-      if (HAL_DMAEx_List_BuildNode(&dmaNodeConfig, &TxNode) != HAL_OK)
-      {
-        Error_Handler();
-      }
-
-      /* Insert NodeTx to I2S queue */
-      if (HAL_DMAEx_List_InsertNode_Tail(&I2sTxQueue, &TxNode) != HAL_OK)
-      {
-        Error_Handler();
-      }
-
-      /* Set queue circular mode for I2S queue */
-      if (HAL_DMAEx_List_SetCircularMode(&I2sTxQueue) != HAL_OK)
-      {
-        Error_Handler();
-      }
-
-      hDmaSaiTx.Instance                         = GPDMA1_Channel4;
-
-      hDmaSaiTx.InitLinkedList.Priority          = DMA_HIGH_PRIORITY;
-      hDmaSaiTx.InitLinkedList.LinkStepMode      = DMA_LSM_FULL_EXECUTION;
-      hDmaSaiTx.InitLinkedList.LinkAllocatedPort = DMA_LINK_ALLOCATED_PORT1;
-      hDmaSaiTx.InitLinkedList.TransferEventMode = DMA_TCEM_BLOCK_TRANSFER;
-      hDmaSaiTx.InitLinkedList.LinkedListMode    = DMA_LINKEDLIST_CIRCULAR;
-
-      /* DMA linked list init */
-      if (HAL_DMAEx_List_Init(&hDmaSaiTx) != HAL_OK)
-      {
-        Error_Handler();
-      }
-
-      /* Link I2S queue to DMA channel */
-      if (HAL_DMAEx_List_LinkQ(&hDmaSaiTx, &I2sTxQueue) != HAL_OK)
-      {
-        Error_Handler();
-      }
-
-      /* Associate the DMA handle */
-      __HAL_LINKDMA(hsai, hdmatx, hDmaSaiTx);
-
-      if (HAL_DMA_ConfigChannelAttributes(&hDmaSaiTx, DMA_CHANNEL_NPRIV) != HAL_OK)
-      {
-        Error_Handler();
-      }
-
-      /* I2S DMA IRQ Channel configuration */
-      HAL_NVIC_SetPriority(GPDMA1_Channel4_IRQn, 0, 0);
-      HAL_NVIC_EnableIRQ(GPDMA1_Channel4_IRQn);
+      Error_Handler();
     }
-  }
+
+    if (HAL_DMAEx_List_InsertNode(&List_GPDMA1_Channel4, NULL, &Node_GPDMA1_Channel4) != HAL_OK)
+    {
+      Error_Handler();
+    }
+
+    if (HAL_DMAEx_List_SetCircularMode(&List_GPDMA1_Channel4) != HAL_OK)
+    {
+      Error_Handler();
+    }
+
+    handle_GPDMA1_Channel4.Instance = GPDMA1_Channel4;
+    handle_GPDMA1_Channel4.InitLinkedList.Priority = DMA_LOW_PRIORITY_HIGH_WEIGHT;
+    handle_GPDMA1_Channel4.InitLinkedList.LinkStepMode = DMA_LSM_FULL_EXECUTION;
+    handle_GPDMA1_Channel4.InitLinkedList.LinkAllocatedPort = DMA_LINK_ALLOCATED_PORT0;
+    handle_GPDMA1_Channel4.InitLinkedList.TransferEventMode = DMA_TCEM_BLOCK_TRANSFER;
+    handle_GPDMA1_Channel4.InitLinkedList.LinkedListMode = DMA_LINKEDLIST_CIRCULAR;
+    if (HAL_DMAEx_List_Init(&handle_GPDMA1_Channel4) != HAL_OK)
+    {
+      Error_Handler();
+    }
+
+    if (HAL_DMAEx_List_LinkQ(&handle_GPDMA1_Channel4, &List_GPDMA1_Channel4) != HAL_OK)
+    {
+      Error_Handler();
+    }
+
+    __HAL_LINKDMA(hsai, hdmatx, handle_GPDMA1_Channel4);
+
+    if (HAL_DMA_ConfigChannelAttributes(&handle_GPDMA1_Channel4, DMA_CHANNEL_NPRIV) != HAL_OK)
+    {
+      Error_Handler();
+    }
+
+    }
 }
 
 void HAL_SAI_MspDeInit(SAI_HandleTypeDef* hsai)
@@ -236,6 +207,8 @@ void HAL_SAI_MspDeInit(SAI_HandleTypeDef* hsai)
 
     HAL_GPIO_DeInit(GPIOD, GPIO_PIN_6);
 
+    /* SAI1 DMA Deinit */
+    HAL_DMA_DeInit(hsai->hdmarx);
     }
 }
 

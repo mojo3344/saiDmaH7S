@@ -55,7 +55,9 @@
 /* USER CODE END 0 */
 
 /* External variables --------------------------------------------------------*/
-
+extern DMA_NodeTypeDef Node_GPDMA1_Channel4;
+extern DMA_QListTypeDef List_GPDMA1_Channel4;
+extern DMA_HandleTypeDef handle_GPDMA1_Channel4;
 /* USER CODE BEGIN EV */
 
 /* USER CODE END EV */
@@ -198,12 +200,25 @@ void SysTick_Handler(void)
 /* please refer to the startup file (startup_stm32h7rsxx.s).                    */
 /******************************************************************************/
 
-/* USER CODE BEGIN 1 */
-extern SAI_HandleTypeDef hsai_BlockA1;
+/**
+  * @brief This function handles GPDMA1 Channel 4 global interrupt.
+  */
+void GPDMA1_Channel4_IRQHandler(void)
+{
+  /* USER CODE BEGIN GPDMA1_Channel4_IRQn 0 */
 
-void GPDMA1_Channel4_IRQHandler(void) {
-  HAL_DMA_IRQHandler(hsai_BlockA1.hdmatx);  
+  /* USER CODE END GPDMA1_Channel4_IRQn 0 */
+  HAL_DMA_IRQHandler(&handle_GPDMA1_Channel4);
+  /* USER CODE BEGIN GPDMA1_Channel4_IRQn 1 */
+
+  /* USER CODE END GPDMA1_Channel4_IRQn 1 */
 }
+
+/* USER CODE BEGIN 1 */
+//extern SAI_HandleTypeDef hsai_BlockA1;
+//void GPDMA1_Channel4_IRQHandler(void) {
+//  HAL_DMA_IRQHandler(hsai_BlockA1.hdmatx);  
+//}
 
 
 /* USER CODE END 1 */
